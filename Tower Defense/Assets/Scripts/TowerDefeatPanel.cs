@@ -15,7 +15,7 @@ public class TowerDefeatPanel : MonoBehaviour
     }
 
     void OnDisable()
-    {
+    {   
         TowerDefeatEvent.Defeated -= ShowDefeat;
     }
 

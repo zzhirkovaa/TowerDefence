@@ -51,7 +51,6 @@ public class TowerHealthPanel : MonoBehaviour
         return _towerQuery.CalculateEntityCount() == 1;
     }
 
-    // Called by the Button On Click event in the Inspector.
     public void RepairTower()
     {
         if (_repairUsed || !EnsureTower())

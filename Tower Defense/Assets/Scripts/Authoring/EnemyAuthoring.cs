@@ -33,6 +33,8 @@ class EnemyBaker : Baker<EnemyAuthoring>
         });
         AddComponent<CanMove>(entity);
         SetComponentEnabled<CanMove>(entity, true);
+        AddComponent<RestingState>(entity);
+        SetComponentEnabled<RestingState>(entity, false);
 
         var filter = new CollisionFilter
         {

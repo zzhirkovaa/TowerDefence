@@ -16,20 +16,20 @@ public partial struct StaminaSystem : ISystem
         public float DeltaTime;
 
         void Execute(ref Stamina stamina, ref PhysicsVelocity velocity,
-            EnabledRefRW<CanMove> canMove)
+            EnabledRefRW<CanMove> canMove, EnabledRefRW<RestingState> resting)
         {
-            if (canMove.ValueRO && stamina.Current <= 0f)
-                canMove.ValueRW = false;
+            if (!resting.ValueRO)
+                return;
 
-            if (!canMove.ValueRO)
+            velocity.Linear = float3.zero;
+            stamina.Current = math.min(
+                stamina.Max,
+                stamina.Current + stamina.RegenPerSecond * DeltaTime);
+
+            if (stamina.Current >= stamina.MinToMove)
             {
-                velocity.Linear = float3.zero;
-                stamina.Current = math.min(
-                    stamina.Max,
-                    stamina.Current + stamina.RegenPerSecond * DeltaTime);
-
-                if (stamina.Current >= stamina.MinToMove)
-                    canMove.ValueRW = true;
+                resting.ValueRW = false;
+                canMove.ValueRW = true;
             }
         }
     }
