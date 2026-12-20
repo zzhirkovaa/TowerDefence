@@ -2,9 +2,11 @@ using System.Collections.Generic;
 using Unity.Entities;
 using Unity.Mathematics;
 using Unity.Physics;
+using Unity.Physics.Systems;
 using Unity.Transforms;
 
 [UpdateInGroup(typeof(FixedStepSimulationSystemGroup))]
+[UpdateAfter(typeof(PhysicsSystemGroup))]
 [UpdateBefore(typeof(MoveToTowerSystem))]
 public partial struct FlowFieldSystem : ISystem
 {

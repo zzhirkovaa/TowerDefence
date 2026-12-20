@@ -28,6 +28,7 @@ public partial struct EnemySpawnerSystem : ISystem
         var prefab = SystemAPI.GetSingleton<EnemyPrefabStore>().Enemy;
         var spawnEntity = SystemAPI.GetSingletonEntity<EnemySpawner>();
         var transform = SystemAPI.GetComponent<LocalTransform>(spawnEntity);
+        transform.Position.y = EnemyGroundSystem.Height;
         transform.Position.x += _random.NextFloat(-spawner.ValueRO.SpawnSpread, spawner.ValueRO.SpawnSpread);
         transform.Position.z += _random.NextFloat(-spawner.ValueRO.SpawnSpread, spawner.ValueRO.SpawnSpread);
 

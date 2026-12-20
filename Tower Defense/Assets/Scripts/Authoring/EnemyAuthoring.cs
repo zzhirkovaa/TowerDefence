@@ -35,6 +35,10 @@ class EnemyBaker : Baker<EnemyAuthoring>
         SetComponentEnabled<CanMove>(entity, true);
         AddComponent<RestingState>(entity);
         SetComponentEnabled<RestingState>(entity, false);
+        AddComponent<AttackingState>(entity);
+        SetComponentEnabled<AttackingState>(entity, false);
+        AddComponent<AttackProgress>(entity);
+        AddComponent(entity, new EnemyNavigation { NextCell = -1 });
 
         var filter = new CollisionFilter
         {
@@ -42,14 +46,19 @@ class EnemyBaker : Baker<EnemyAuthoring>
             CollidesWith = (1u << 0) | (1u << 1),
             GroupIndex = 0
         };
-        var collider = Unity.Physics.SphereCollider.Create(
-            new SphereGeometry { Center = float3.zero, Radius = 0.72f }, filter);
+        var collider = Unity.Physics.CapsuleCollider.Create(new CapsuleGeometry
+        {
+            Vertex0 = new float3(0, -0.27f, 0),
+            Vertex1 = new float3(0, 0.27f, 0),
+            Radius = 0.45f
+        }, filter);
         AddBlobAsset(ref collider, out _);
         AddComponent(entity, new PhysicsCollider { Value = collider });
         var mass = PhysicsMass.CreateDynamic(collider.Value.MassProperties, 1f);
         mass.InverseInertia = float3.zero;
         AddComponent(entity, mass);
         AddComponent(entity, new PhysicsVelocity());
+        AddComponent(entity, new PhysicsMassOverride());
         AddComponent(entity, new PhysicsGravityFactor { Value = 0f });
         AddSharedComponent(entity, PhysicsWorldIndex.Default);
     }
