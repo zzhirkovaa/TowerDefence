@@ -10,6 +10,8 @@ public class EnemyAuthoring : MonoBehaviour
     public float MaxStamina = 2f;
     public float StaminaDrainPerSecond = 2.5f;
     public float StaminaRegenPerSecond = 2f;
+    public AnimationClip AttackClip;
+    [Range(0.1f, 0.9f)] public float AttackHitPhase = 0.36842105f;
 }
 
 class EnemyBaker : Baker<EnemyAuthoring>
@@ -38,6 +40,12 @@ class EnemyBaker : Baker<EnemyAuthoring>
         AddComponent<AttackingState>(entity);
         SetComponentEnabled<AttackingState>(entity, false);
         AddComponent<AttackProgress>(entity);
+        if (authoring.AttackClip != null) DependsOn(authoring.AttackClip);
+        AddComponent(entity, new AttackTiming
+        {
+            Duration = authoring.AttackClip != null ? authoring.AttackClip.length : 1.8666668f,
+            HitPhase = authoring.AttackHitPhase
+        });
         AddComponent(entity, new EnemyNavigation { NextCell = -1 });
 
         var filter = new CollisionFilter

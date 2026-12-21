@@ -11,7 +11,7 @@ public partial struct EnemySpawnerSystem : ISystem
         state.RequireForUpdate<EnemySpawner>();
         state.RequireForUpdate<EnemyPrefabStore>();
         state.RequireForUpdate<EnemySpawnRequest>();
-        state.RequireForUpdate<EndSimulationEntityCommandBufferSystem.Singleton>();
+        state.RequireForUpdate<BeginSimulationEntityCommandBufferSystem.Singleton>();
         _random = Random.CreateFromIndex((uint)System.DateTime.UtcNow.Ticks);
     }
 
@@ -32,7 +32,7 @@ public partial struct EnemySpawnerSystem : ISystem
         transform.Position.x += _random.NextFloat(-spawner.ValueRO.SpawnSpread, spawner.ValueRO.SpawnSpread);
         transform.Position.z += _random.NextFloat(-spawner.ValueRO.SpawnSpread, spawner.ValueRO.SpawnSpread);
 
-        var ecb = SystemAPI.GetSingleton<EndSimulationEntityCommandBufferSystem.Singleton>()
+        var ecb = SystemAPI.GetSingleton<BeginSimulationEntityCommandBufferSystem.Singleton>()
             .CreateCommandBuffer(state.WorldUnmanaged);
         var enemy = ecb.Instantiate(prefab);
         ecb.SetComponent(enemy, transform);

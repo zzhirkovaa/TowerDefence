@@ -834,7 +834,8 @@ PlayerSettings:
   webWasm2023: 1
   webEnableSubmoduleStrippingCompatibility: 0
   webProgressiveAssetLoading: 0
-  scriptingDefineSymbols: {}
+  scriptingDefineSymbols:
+    Standalone: LATIOS_TRANSFORMS_UNITY;UNITY_BURST_EXPERIMENTAL_ATOMIC_INTRINSICS;LATIOS_ADDON_MECANIM_V2
   additionalCompilerArguments: {}
   platformArchitecture: {}
   scriptingBackend:

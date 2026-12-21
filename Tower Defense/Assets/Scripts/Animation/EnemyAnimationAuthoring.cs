@@ -1,38 +1,46 @@
+using Latios.Authoring;
+using Latios.Kinemation;
+using Latios.Kinemation.Authoring;
+using Unity.Collections;
 using Unity.Entities;
-using Unity.Mathematics;
 using UnityEngine;
 
 public class EnemyAnimationAuthoring : MonoBehaviour
 {
-    public float IdleDuration;
-    public float WalkDuration;
-    public int IdleFrames;
-    public int WalkFrames;
-    public float AttackDuration;
-    public int AttackFrames;
-    [Range(0.1f, 0.9f)] public float AttackHitPhase = 0.5f;
+    public GameObject Enemy;
+    public AnimationClip Idle;
+    public AnimationClip Walk;
+    public AnimationClip Attack;
+}
 
-    class AnimationBaker : Baker<EnemyAnimationAuthoring>
+[TemporaryBakingType]
+struct EnemyAnimationBakeItem : ISmartBakeItem<EnemyAnimationAuthoring>
+{
+    SmartBlobberHandle<SkeletonClipSetBlob> clips;
+    Entity enemy;
+
+    public bool Bake(EnemyAnimationAuthoring authoring, IBaker baker)
     {
-        public override void Bake(EnemyAnimationAuthoring authoring)
+        if (authoring.Enemy == null || authoring.Idle == null || authoring.Walk == null || authoring.Attack == null)
+            return false;
+
+        enemy = baker.GetEntity(authoring.Enemy, TransformUsageFlags.Dynamic);
+        baker.AddComponent<EnemyAnimation>(baker.GetEntity(TransformUsageFlags.Dynamic));
+        var configs = new NativeArray<SkeletonClipConfig>(3, Allocator.Temp);
+        configs[0] = new SkeletonClipConfig { clip = authoring.Idle, settings = SkeletonClipCompressionSettings.kDefaultSettings };
+        configs[1] = new SkeletonClipConfig { clip = authoring.Walk, settings = SkeletonClipCompressionSettings.kDefaultSettings };
+        configs[2] = new SkeletonClipConfig { clip = authoring.Attack, settings = SkeletonClipCompressionSettings.kDefaultSettings };
+        clips = baker.RequestCreateBlobAsset(baker.GetComponent<Animator>(), configs);
+        return true;
+    }
+
+    public void PostProcessBlobRequests(EntityManager manager, Entity entity)
+    {
+        manager.SetComponentData(entity, new EnemyAnimation
         {
-            var entity = GetEntity(TransformUsageFlags.Dynamic);
-            AddComponent(entity, new EnemyAnimation
-            {
-                IdleDuration = authoring.IdleDuration,
-                WalkDuration = authoring.WalkDuration,
-                IdleFrames = authoring.IdleFrames,
-                WalkFrames = authoring.WalkFrames,
-                WalkWeight = 1f,
-                AttackDuration = authoring.AttackDuration,
-                AttackFrames = authoring.AttackFrames,
-                AttackHitPhase = authoring.AttackHitPhase
-            });
-            AddComponent(entity, new EnemyAnimationFrames
-            {
-                Value = new float4(0, authoring.IdleFrames, 1, authoring.IdleFrames + authoring.WalkFrames)
-            });
-            AddComponent<EnemyAttackWeight>(entity);
-        }
+            Clips = clips.Resolve(manager), Enemy = enemy, CurrentClip = -1, BlendTime = 0.25f
+        });
     }
 }
+
+class EnemyAnimationBaker : SmartBaker<EnemyAnimationAuthoring, EnemyAnimationBakeItem> { }

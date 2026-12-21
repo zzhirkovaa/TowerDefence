@@ -19,7 +19,7 @@ public partial struct AttackTowerSystem : ISystem
         public EntityCommandBuffer CommandBuffer;
 
         void Execute(Entity enemy, ref AttackProgress progress, ref PhysicsVelocity velocity,
-            ref LocalTransform transform, in EnemyAnimation animation)
+            ref LocalTransform transform, in AttackTiming timing)
         {
             velocity = new PhysicsVelocity();
             var direction = TowerPosition - transform.Position;
@@ -29,7 +29,7 @@ public partial struct AttackTowerSystem : ISystem
             float previousTime = progress.Elapsed;
             progress.Elapsed += DeltaTime;
             // One hit at the impact point of each animation loop.
-            float hitTime = animation.AttackDuration * animation.AttackHitPhase;
+            float hitTime = timing.Duration * timing.HitPhase;
             if (previousTime < hitTime && progress.Elapsed >= hitTime)
             {
                 var health = Health[Tower];
@@ -38,12 +38,12 @@ public partial struct AttackTowerSystem : ISystem
                 progress.Hits++;
             }
 
-            if (progress.Elapsed >= animation.AttackDuration)
+            if (progress.Elapsed >= timing.Duration)
             {
                 if (progress.Hits >= 5)
                     CommandBuffer.DestroyEntity(enemy);
                 else
-                    progress.Elapsed -= animation.AttackDuration;
+                    progress.Elapsed -= timing.Duration;
             }
         }
     }

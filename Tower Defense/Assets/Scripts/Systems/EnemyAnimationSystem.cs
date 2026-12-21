@@ -1,47 +1,77 @@
+using Latios.Kinemation;
 using Unity.Burst;
+using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
 using Unity.Physics;
+using Unity.Transforms;
 
 [UpdateInGroup(typeof(SimulationSystemGroup))]
 [UpdateAfter(typeof(FixedStepSimulationSystemGroup))]
+[UpdateBefore(typeof(TransformSystemGroup))]
 public partial struct EnemyAnimationSystem : ISystem
 {
     [BurstCompile]
-    [WithOptions(EntityQueryOptions.IgnoreComponentEnabledState)]
     partial struct AnimateJob : IJobEntity
     {
         public float DeltaTime;
+        [ReadOnly] public ComponentLookup<CanMove> Moving;
+        [ReadOnly] public ComponentLookup<AttackingState> Attacking;
+        [ReadOnly] public ComponentLookup<AttackProgress> Attacks;
+        [ReadOnly] public ComponentLookup<PhysicsVelocity> Velocities;
 
-        void Execute(ref EnemyAnimation animation, ref EnemyAnimationFrames frames,
-            ref EnemyAttackWeight attackWeight, in AttackProgress attack, in PhysicsVelocity velocity,
-            EnabledRefRO<CanMove> moving, EnabledRefRO<AttackingState> attacking)
+        void Execute(ref EnemyAnimation animation, in LocalToWorld transform,
+            RefRO<OptimizedSkeletonHierarchyBlobReference> hierarchy,
+            RefRW<OptimizedSkeletonState> skeletonState,
+            DynamicBuffer<OptimizedBoneTransform> bones,
+            DynamicBuffer<OptimizedBoneInertialBlendState> blends)
         {
-            animation.IdleTime = (animation.IdleTime + DeltaTime) % animation.IdleDuration;
-            animation.WalkTime = (animation.WalkTime + DeltaTime) % animation.WalkDuration;
+            if (!animation.Clips.IsCreated || !Moving.HasComponent(animation.Enemy))
+                return;
 
-            // Blend over 0.25 seconds, including when the state changes mid-transition.
-            float target = moving.ValueRO && math.lengthsq(velocity.Linear) > 0.04f ? 1f : 0f;
-            animation.WalkWeight += math.clamp(target - animation.WalkWeight,
-                -DeltaTime / 0.25f, DeltaTime / 0.25f);
+            bool attacking = Attacking.IsComponentEnabled(animation.Enemy);
+            bool walking = Moving.IsComponentEnabled(animation.Enemy) &&
+                math.lengthsq(Velocities[animation.Enemy].Linear) > 0.04f;
+            int clipId = attacking ? 2 : walking ? 1 : 0;
+            bool changed = animation.CurrentClip != clipId;
+            bool first = animation.CurrentClip < 0;
+            if (changed)
+            {
+                animation.CurrentClip = clipId;
+                animation.Time = 0;
+            }
 
-            float attackTarget = attacking.ValueRO ? 1f : 0f;
-            attackWeight.Value += math.clamp(attackTarget - attackWeight.Value,
-                -DeltaTime / 0.25f, DeltaTime / 0.25f);
+            ref var clip = ref animation.Clips.Value.clips[clipId];
+            animation.Time = attacking ? Attacks[animation.Enemy].Elapsed : clip.LoopToClipTime(animation.Time + DeltaTime);
+            var skeleton = new OptimizedSkeletonAspect(in transform, hierarchy, skeletonState,
+                ref bones, ref blends, default);
+            clip.SamplePose(ref skeleton, animation.Time, 1f);
 
-            frames.Value = new float4(
-                animation.IdleTime / animation.IdleDuration * (animation.IdleFrames - 1),
-                animation.IdleFrames + animation.WalkTime / animation.WalkDuration * (animation.WalkFrames - 1),
-                animation.WalkWeight,
-                animation.IdleFrames + animation.WalkFrames +
-                math.saturate(attack.Elapsed / animation.AttackDuration) * (animation.AttackFrames - 1));
+            if (changed && !first && !skeleton.needsHistorySync)
+            {
+                skeleton.StartNewInertialBlend(math.max(animation.PreviousDeltaTime, 0.001f), 0.25f);
+                animation.BlendTime = 0;
+            }
+            if (animation.BlendTime < 0.25f && !skeleton.needsHistorySync)
+            {
+                animation.BlendTime += DeltaTime;
+                skeleton.InertialBlend(animation.BlendTime);
+            }
+            skeleton.EndSamplingAndSync();
+            animation.PreviousDeltaTime = DeltaTime;
         }
     }
 
     [BurstCompile]
     public void OnUpdate(ref SystemState state)
     {
-        state.Dependency = new AnimateJob { DeltaTime = SystemAPI.Time.DeltaTime }
-            .ScheduleParallel(state.Dependency);
+        state.Dependency = new AnimateJob
+        {
+            DeltaTime = SystemAPI.Time.DeltaTime,
+            Moving = SystemAPI.GetComponentLookup<CanMove>(true),
+            Attacking = SystemAPI.GetComponentLookup<AttackingState>(true),
+            Attacks = SystemAPI.GetComponentLookup<AttackProgress>(true),
+            Velocities = SystemAPI.GetComponentLookup<PhysicsVelocity>(true)
+        }.ScheduleParallel(state.Dependency);
     }
 }
